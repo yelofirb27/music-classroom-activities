@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Firefly Rhythms</title>
+<title>Firefly Rhythms – Guessing Game</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -287,6 +287,70 @@
     #bug7 { left: 63%; top: 67%; }
     #bug8 { left: 50%; top: 20%; }
   }
+
+  .scene { height: 100dvh; min-height: 270px; }
+  .title { top: 9px; font-size: clamp(19px,2.5vw,30px); white-space: nowrap; }
+  .tempo-note { top: 43px; }
+  .challenge {
+    position: absolute; z-index: 20; top: 65px; left: 50%;
+    transform: translateX(-50%); width: min(92%, 960px);
+    text-align: center; color: #fffbe3;
+    pointer-events: none;
+  }
+  .question-caption { font-size: clamp(12px,1.6vw,17px); color:#d6dbb5; margin-bottom: 4px; }
+  .rhythm-display {
+    min-height: 70px; display: flex; align-items: center; justify-content: center;
+    flex-wrap: wrap; gap: 6px 22px; font-size: clamp(27px,5vw,56px);
+    font-weight: 700; line-height: 1.13; letter-spacing: .015em;
+  }
+  .rhythm-display.long { font-size: clamp(21px,4vw,43px); }
+  .rhythm-display .measure { display:inline-flex; gap: .42em; align-items:center; justify-content:center; white-space:nowrap; }
+  .rhythm-display .measure + .measure { border-left:1px solid #65694c; padding-left:.48em; }
+  #notation { width:min(100%, 700px); height:80px; display:block; margin:0 auto; }
+  #notation[hidden], #syllables[hidden] { display:none; }
+  .feedback { min-height: 20px; margin-top:5px; font-size:clamp(13px,2vw,19px); color:#d9ddc9; font-weight:600; }
+  .feedback.correct { color: #d7f5a1; }
+  .feedback.retry { color:#f7d09a; }
+  .field { position:absolute; inset: 155px 0 88px; }
+  .bug { pointer-events:auto; cursor:pointer; touch-action:manipulation; outline:0; }
+  .bug::before {
+    content:""; position:absolute; top:50%; left:50%; width:64px;height:64px;
+    transform:translate(-50%,-50%); border-radius:50%; border:2px solid transparent;
+  }
+  .bug:focus-visible::before { border-color:#f8efa8; }
+  @media (hover:hover) { .playing .bug:hover::before { border-color:rgba(245,240,175,.30); } }
+  .bug.matched::before { border:2px solid #c8ed80; box-shadow:0 0 15px #bce45c66; }
+  .bug.wrong::before { border:2px solid #e0a16d; }
+  .label { pointer-events:none; white-space:normal; text-align:center; width:max-content; max-width:min(205px,29vw); }
+  #bug2 .label { transform: translateX(-78%); }
+  #bug1 .label, #bug6 .label { transform:translateX(-25%); }
+  .scene:not(.show-labels) .label { display:none; }
+  .controls { width:max-content; max-width:calc(100% - 16px); justify-content:center; flex-wrap:wrap; gap:7px; }
+  button { min-height:40px; }
+  button:disabled { opacity:.37; cursor:default; }
+  button.secondary { background:#161d17; color:#f0efcb; border:1px solid #5b654a; }
+  button:focus-visible { outline:2px solid #f9ef9b; outline-offset:3px; }
+  .score { color:#d2d8be; font-size:13px; white-space:nowrap; padding: 0 6px; }
+  @media (max-width:700px) {
+    .title { top:6px; } .tempo-note { top:30px; font-size:10px; }
+    .challenge { top:48px; width:96%; } .rhythm-display {min-height:60px;}
+    #notation { height:62px; } .feedback {margin-top:3px;}
+    .field { inset:145px 0 115px; }
+    #bug1 { left:14%;top:18%; } #bug8 { left:49%;top:18%; } #bug2 { left:85%;top:18%; }
+    #bug3 { left:20%;top:51%; } #bug5 { left:52%;top:48%; } #bug4 { left:84%;top:51%; }
+    #bug6 { left:17%;top:85%; } #bug7 { left:70%;top:85%; }
+    .controls { padding:6px; gap:5px; } button { min-height:36px; padding:7px 10px; }
+    .bug::before {width:56px;height:56px;}
+  }
+  @media (max-height:540px) and (min-width:701px) {
+    .title { top:4px;font-size:19px; } .tempo-note {top:27px;font-size:10px;}
+    .challenge {top:41px;} .rhythm-display {min-height:43px;font-size:clamp(25px,4vw,43px);}
+    .rhythm-display.long {font-size:clamp(21px,3.5vw,35px);}
+    #notation {height:56px;} .feedback {margin-top:1px;font-size:13px;}
+    .field {inset:120px 0 60px;} .controls {bottom:5px;padding:5px;}
+    button {min-height:32px;padding:7px 10px;} .bug::before {width:50px;height:50px;}
+  }
+
 </style>
 </head>
 <body>
@@ -298,189 +362,244 @@
   <h1 class="title">Firefly Rhythms</h1>
   <div class="tempo-note">ta = 1 beat · 80 BPM</div>
 
-  <div class="bug" id="bug1" aria-label="Firefly 1: ta-a ta-a">
+  <div class="challenge" aria-label="Rhythm challenge">
+    <div class="question-caption" id="questionCaption">Find the firefly that flashes this rhythm.</div>
+    <div class="rhythm-display" id="syllables"></div>
+    <canvas id="notation" role="img" hidden></canvas>
+    <div class="feedback" id="feedback" aria-live="polite">Press Start Game to begin.</div>
+  </div>
+  <div class="field">
+  <div class="bug" id="bug1" role="button" tabindex="0" aria-label="Firefly 1">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">ta-a &nbsp; ta-a</div>
   </div>
 
-  <div class="bug" id="bug2" aria-label="Firefly 2: ti-ti ti-ti ti-ti ta ti-ti ti-ti ta rest">
+  <div class="bug" id="bug2" role="button" tabindex="0" aria-label="Firefly 2">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">ti-ti &nbsp; ti-ti &nbsp; ti-ti &nbsp; ta &nbsp; ti-ti &nbsp; ti-ti &nbsp; ta &nbsp; rest</div>
   </div>
 
-  <div class="bug" id="bug3" aria-label="Firefly 3: ti-ti ta ti-ti ta">
+  <div class="bug" id="bug3" role="button" tabindex="0" aria-label="Firefly 3">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">ti-ti &nbsp; ta &nbsp; ti-ti &nbsp; ta</div>
   </div>
 
-  <div class="bug" id="bug4" aria-label="Firefly 4: rest rest rest ta">
+  <div class="bug" id="bug4" role="button" tabindex="0" aria-label="Firefly 4">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">rest &nbsp; rest &nbsp; rest &nbsp; ta</div>
   </div>
 
-  <div class="bug" id="bug5" aria-label="Firefly 5: ta ta ta rest">
+  <div class="bug" id="bug5" role="button" tabindex="0" aria-label="Firefly 5">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">ta &nbsp; ta &nbsp; ta &nbsp; rest</div>
   </div>
 
-  <div class="bug" id="bug6" aria-label="Firefly 6: ta-a ta ti-ti">
+  <div class="bug" id="bug6" role="button" tabindex="0" aria-label="Firefly 6">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">ta-a &nbsp; ta &nbsp; ti-ti</div>
   </div>
 
-  <div class="bug" id="bug7" aria-label="Firefly 7: ta rest ta rest">
+  <div class="bug" id="bug7" role="button" tabindex="0" aria-label="Firefly 7">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">ta &nbsp; rest &nbsp; ta &nbsp; rest</div>
   </div>
 
 
-  <div class="bug" id="bug8" aria-label="Firefly 8: ta-a-a-a">
+  <div class="bug" id="bug8" role="button" tabindex="0" aria-label="Firefly 8">
     <div class="halo"></div><div class="wing left"></div><div class="wing right"></div><div class="body"></div><div class="lamp"></div>
     <div class="label">ta-a-a-a</div>
   </div>
 
-  <div class="controls">
-    <button id="soloBtn">Lonely Firefly</button>
-    <button id="groupBtn">Whole Group</button>
-    <button id="stopBtn">Stop</button>
-    <button id="hideRhythmsBtn" aria-pressed="true">Show Rhythms</button>
+  </div>
+  
+<div class="controls">
+    <button id="soloBtn" class="secondary">Lonely Firefly</button>
+    <button id="groupBtn">Start Game</button>
+    <button id="stopBtn" class="secondary">Stop</button>
+    <button id="nextBtn" disabled>Next Rhythm</button>
+    <button id="formatBtn" class="secondary" aria-pressed="false">Show Notation</button>
+    <button id="hideRhythmsBtn" class="secondary" aria-pressed="false">Show Rhythms</button>
+    <button id="fullscreenBtn" class="secondary">⛶ Fullscreen</button>
+    <span class="score" id="score">0 / 8</span>
   </div>
 </div>
 
 <script>
+
 (() => {
-  const bugs = {
-    b1: document.getElementById('bug1'),
-    b2: document.getElementById('bug2'),
-    b3: document.getElementById('bug3'),
-    b4: document.getElementById('bug4'),
-    b5: document.getElementById('bug5'),
-    b6: document.getElementById('bug6'),
-    b7: document.getElementById('bug7'),
-    b8: document.getElementById('bug8')
-  };
-
-  const GAP = 0.10;
-  const patterns = {
-    // Firefly 1: ta-a ta-a
-    b1: [
-      ['on',2-GAP],['off',GAP],
-      ['on',2-GAP],['off',GAP]
-    ],
-
-    // Firefly 2: ti-ti ti-ti ti-ti ta ti-ti ti-ti ta rest
-    b2: [
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP],
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP],
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP],
-      ['on',1-GAP],['off',GAP],
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP],
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP],
-      ['on',1-GAP],['off',GAP],
-      ['off',1]
-    ],
-
-    // Firefly 3: ti-ti ta ti-ti ta
-    b3: [
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP],
-      ['on',1-GAP],['off',GAP],
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP],
-      ['on',1-GAP],['off',GAP]
-    ],
-
-    // Firefly 4: rest rest rest ta
-    b4: [
-      ['off',1],['off',1],['off',1],
-      ['on',1-GAP],['off',GAP]
-    ],
-
-    // Firefly 5: ta ta ta rest
-    b5: [
-      ['on',1-GAP],['off',GAP],
-      ['on',1-GAP],['off',GAP],
-      ['on',1-GAP],['off',GAP],
-      ['off',1]
-    ],
-
-    // Firefly 6: ta-a ta ti-ti
-    b6: [
-      ['on',2-GAP],['off',GAP],
-      ['on',1-GAP],['off',GAP],
-      ['on',.5-GAP],['off',GAP],['on',.5-GAP],['off',GAP]
-    ],
-
-    // Firefly 7: ta rest ta rest
-    b7: [
-      ['on',1-GAP],['off',GAP],
-      ['off',1],
-      ['on',1-GAP],['off',GAP],
-      ['off',1]
-    ],
-
-    // Firefly 8: ta-a-a-a (4 beats)
-    b8: [
-      ['on',4-GAP],['off',GAP]
-    ]
-  };
-
-  const bpm = 80;
-  let running = false;
-  let generation = 0;
-  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-  async function runPattern(name, startGeneration) {
-    const el = bugs[name];
-    const pattern = patterns[name];
-    while (running && generation === startGeneration) {
-      for (const [state, beats] of pattern) {
-        if (!running || generation !== startGeneration) break;
-        el.classList.toggle('on', state === 'on');
-        await sleep(beats * (60000 / bpm));
+  const scene = document.querySelector('.scene');
+  const bugs = [...document.querySelectorAll('.bug')];
+  const rhythms = bugs.map(el=>el.querySelector('.label').textContent.trim().split(/\s+/));
+  const beatMs=750, gap=.10;
+  const patterns = rhythms.map(tokens=>{
+    let cursor=0;
+    const pulses=[];
+    for(const token of tokens){
+      const durations=token==='ti-ti'?[.5,.5]:token==='ta-a-a-a'?[4]:token==='ta-a'?[2]:[1];
+      for(const d of durations){
+        if(token!=='rest') pulses.push([cursor,cursor+d-gap]);
+        cursor+=d;
       }
     }
-    el.classList.remove('on');
+    return {pulses,length:cursor};
+  });
+  const $=id=>document.getElementById(id);
+  let mode='stopped', startTime=0, frame=0, round=0, order=[], solved=false, score=0, notation=false, showLabels=false;
+
+  function shuffle(items){
+    for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}
+    return items;
+  }
+  function resetOrder(){order=[7,...shuffle([0,1,2,3,4,5,6])];round=0;score=0;solved=false;}
+  function feedback(text,kind=''){
+    $('feedback').textContent=text;
+    $('feedback').className='feedback '+kind;
+  }
+  function setLabels(value){
+    showLabels=value; scene.classList.toggle('show-labels',value);
+    $('hideRhythmsBtn').textContent=value?'Hide Rhythms':'Show Rhythms';
+    $('hideRhythmsBtn').setAttribute('aria-pressed',String(value));
+  }
+  function scoreUpdate(){$('score').textContent=score+' / 8';}
+  function clearMarks(){bugs.forEach(b=>b.classList.remove('matched','wrong'));}
+  function showQuestion(){
+    const tokens=rhythms[order[round]];
+    const box=$('syllables');box.replaceChildren();
+    box.classList.toggle('long',tokens.length>4);
+    for(let i=0;i<tokens.length;i+=4){
+      const line=document.createElement('span');line.className='measure';
+      tokens.slice(i,i+4).forEach(t=>{const node=document.createElement('span');node.textContent=t;line.append(node);});
+      box.append(line);
+    }
+    box.hidden=notation;$('notation').hidden=!notation;
+    $('notation').setAttribute('aria-label','Rhythm notation: '+tokens.join(' '));
+    if(notation)drawNotation(tokens);
   }
 
-  function stop() {
-    running = false;
-    generation++;
-    Object.values(bugs).forEach(el => el.classList.remove('on'));
+  // Unpitched rhythm notation: hollow whole/half heads, filled quarter/eighth heads,
+  // joined eighth-note stems, and conventional quarter rests.
+  function drawNotation(tokens){
+    const c=$('notation');
+    const width=c.clientWidth||600,height=c.clientHeight||80;
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    c.width=Math.round(width*dpr);c.height=Math.round(height*dpr);
+    const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
+    const count=tokens.length;
+    const step=Math.min(87,(width-12)/count);
+    const scale=Math.min(height/76,step/56,1.25);
+    const start=(width-count*step)/2+step/2;
+    const color='#fffbe3';
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+    function head(x,y,open,whole=false){
+      ctx.save();ctx.translate(x,y);ctx.rotate(whole?0:-.25);
+      ctx.lineWidth=2.9;
+      ctx.beginPath();ctx.ellipse(0,0,whole?11:8,5.5,0,0,Math.PI*2);
+      if(open)ctx.stroke();else ctx.fill();
+      ctx.restore();
+    }
+    function stem(x,y){ctx.lineWidth=2.3;ctx.beginPath();ctx.moveTo(x+7,y);ctx.lineTo(x+7,y-33);ctx.stroke();}
+    for(let i=0;i<count;i++){
+      ctx.save();ctx.translate(start+i*step,height*.77);ctx.scale(scale,scale);
+      const t=tokens[i];
+      if(t==='ta-a-a-a'){head(0,0,true,true);}
+      else if(t==='ta-a'){head(0,0,true);stem(0,0);}
+      else if(t==='ta'){head(0,0,false);stem(0,0);}
+      else if(t==='ti-ti'){
+        head(-12,0,false);head(12,0,false);stem(-12,0);stem(12,0);
+        ctx.lineWidth=5.2;ctx.beginPath();ctx.moveTo(-5,-33);ctx.lineTo(19,-33);ctx.stroke();
+      }else{
+        // Quarter rest, drawn as a filled zig-zag with a curled lower tail.
+        ctx.beginPath();ctx.moveTo(-3,-36);ctx.lineTo(8,-23);ctx.lineTo(0,-12);
+        ctx.lineTo(8,-2);ctx.bezierCurveTo(-3,-8,-9,-2,-3,7);
+        ctx.bezierCurveTo(-12,2,-11,-6,-4,-8);ctx.lineTo(-8,-14);
+        ctx.lineTo(1,-25);ctx.closePath();ctx.fill();
+      }
+      ctx.restore();
+      if(i===3&&count>4){
+        ctx.save();ctx.strokeStyle='#777d59';ctx.lineWidth=1.4;ctx.beginPath();
+        ctx.moveTo(start+(i+.5)*step,9);ctx.lineTo(start+(i+.5)*step,height-7);ctx.stroke();ctx.restore();
+      }
+    }
   }
 
-  function startNames(names) {
-    stop();
-    running = true;
-    const g = generation;
-    names.forEach(name => runPattern(name, g));
-  }
-
-  document.getElementById('soloBtn').addEventListener('click', () => {
-    startNames(['b8']);
-  });
-
-  document.getElementById('groupBtn').addEventListener('click', () => {
-    startNames(Object.keys(patterns));
-  });
-
-  document.getElementById('stopBtn').addEventListener('click', stop);
-
-  const hideRhythmsBtn = document.getElementById('hideRhythmsBtn');
-  let rhythmsHidden = true;
-  document.querySelectorAll('.label').forEach(label => {
-    label.style.display = 'none';
-  });
-
-  hideRhythmsBtn.addEventListener('click', () => {
-    rhythmsHidden = !rhythmsHidden;
-    document.querySelectorAll('.label').forEach(label => {
-      label.style.display = rhythmsHidden ? 'none' : '';
+  function lightFrame(now){
+    const elapsed=(now-startTime)/beatMs;
+    bugs.forEach((bug,i)=>{
+      const p=patterns[i];const phase=((elapsed%p.length)+p.length)%p.length;
+      bug.classList.toggle('on',(mode==='game'||(mode==='solo'&&i===7))&&p.pulses.some(([a,b])=>phase>=a&&phase<b));
     });
-    hideRhythmsBtn.textContent = rhythmsHidden ? 'Show Rhythms' : 'Hide Rhythms';
-    hideRhythmsBtn.setAttribute('aria-pressed', String(rhythmsHidden));
+    if(mode!=='stopped')frame=requestAnimationFrame(lightFrame);
+  }
+  function play(which){
+    cancelAnimationFrame(frame);mode=which;startTime=performance.now();
+    scene.classList.add('playing');clearMarks();lightFrame(startTime);
+  }
+  function stop(){
+    mode='stopped';cancelAnimationFrame(frame);
+    scene.classList.remove('playing');
+    bugs.forEach(b=>b.classList.remove('on','matched','wrong'));
+    $('nextBtn').disabled=true;
+    feedback('Press Start Game to begin.');
+  }
+  function newGame(){
+    resetOrder();scoreUpdate();setLabels(false);showQuestion();play('game');
+    $('nextBtn').disabled=true;$('nextBtn').textContent='Next Rhythm';
+    $('questionCaption').textContent='Find the firefly that flashes this rhythm.';
+    feedback('Watch the lights, then tap the matching firefly.');
+  }
+  function guess(i){
+    if(mode!=='game'||solved)return;
+    clearMarks();
+    if(i===order[round]){
+      solved=true;score++;scoreUpdate();bugs[i].classList.add('matched');
+      feedback(score===8?'You found all eight fireflies!':'Correct! You found the matching firefly.','correct');
+      $('nextBtn').disabled=false;$('nextBtn').textContent=score===8?'Play Again':'Next Rhythm';
+    }else{
+      const bug=bugs[i];bug.classList.add('wrong');feedback('Not quite — watch the flashes and try again.','retry');
+      setTimeout(()=>bug.classList.remove('wrong'),650);
+    }
+  }
+  bugs.forEach((bug,i)=>{
+    bug.addEventListener('click',()=>guess(i));
+    bug.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();guess(i);}});
   });
-
-  // Opening state: every firefly stopped, dark, and rhythm labels hidden.
-  stop();
+  $('groupBtn').addEventListener('click',newGame);
+  $('soloBtn').addEventListener('click',()=>{
+    resetOrder();scoreUpdate();showQuestion();setLabels(false);play('solo');
+    $('nextBtn').disabled=true;
+    $('questionCaption').textContent='The lonely firefly';
+    feedback('Watch its four-beat glow. Start Game when you are ready.');
+  });
+  $('stopBtn').addEventListener('click',stop);
+  $('nextBtn').addEventListener('click',()=>{
+    if(mode!=='game'||!solved)return;
+    if(score===8){newGame();return;}
+    round++;solved=false;clearMarks();setLabels(false);showQuestion();
+    $('nextBtn').disabled=true;feedback('Watch the lights, then tap the matching firefly.');
+  });
+  $('formatBtn').addEventListener('click',()=>{
+    notation=!notation; $('formatBtn').textContent=notation?'Show Syllables':'Show Notation';
+    $('formatBtn').setAttribute('aria-pressed',String(notation));showQuestion();
+  });
+  $('hideRhythmsBtn').addEventListener('click',()=>setLabels(!showLabels));
+  $('fullscreenBtn').addEventListener('click',async()=>{
+    try{
+      if(document.fullscreenElement||document.webkitFullscreenElement){
+        if(document.exitFullscreen)await document.exitFullscreen();else document.webkitExitFullscreen();
+      }else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+      else if(document.documentElement.webkitRequestFullscreen)document.documentElement.webkitRequestFullscreen();
+      else feedback('Fullscreen is unavailable in this browser. Open the file in a browser or use its fullscreen control.');
+    }catch(e){feedback('Fullscreen is unavailable in this preview. Open the downloaded file in your browser.');}
+  });
+  function fullChange(){
+    $('fullscreenBtn').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'Exit Fullscreen':'⛶ Fullscreen';
+    if(notation)requestAnimationFrame(showQuestion);
+  }
+  document.addEventListener('fullscreenchange',fullChange);
+  document.addEventListener('webkitfullscreenchange',fullChange);
+  window.addEventListener('resize',()=>{if(notation)showQuestion();});
+  // At opening, all insects are dark and all identification labels are hidden.
+  resetOrder();scoreUpdate();showQuestion();setLabels(false);stop();
 })();
 </script>
 </body>
